@@ -1,0 +1,136 @@
+<svg class='am-svg'></svg>
+
+<style is:global>
+  :where(body) {
+    overflow: hidden;
+  }
+
+  .am-svg {
+    height: 100vh;
+    width: 100%;
+
+    circle {
+      stroke: black;
+      stroke-width: 1;
+    }
+
+    line {
+      stroke: black;
+      stroke-width: 1;
+    }
+  }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+
+  const svgns = 'http://www.w3.org/2000/svg';
+  const svg = document.querySelector<SVGSVGElement>('.am-svg') as SVGSVGElement;
+
+  const total = 5;
+  const spring = 0.09;
+  const gravity = 2;
+  const friction = 0.78;
+
+  interface Pointer {
+    x: number;
+    y: number;
+  }
+
+  const pointer: Pointer = {
+    x: window.innerWidth / 2,
+    y: window.innerHeight / 2
+  };
+
+  window.addEventListener('mousemove', (e: MouseEvent) => {
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+  });
+
+  interface Hue {
+    h: number;
+  }
+
+  interface Node {
+    circle: SVGCircleElement;
+    line: SVGLineElement;
+    pos: Pointer;
+    vx: number;
+    vy: number;
+    hue: Hue;
+  }
+
+  const nodes: Node[] = [];
+  let leader: Pointer = pointer;
+
+  for (let i = 0; i < total; i++) {
+    const node = createCircle(leader, (i / total / 2) * 180);
+    nodes.push(node);
+    leader = node.pos;
+  }
+
+  function createCircle(leader: Pointer, hueStart: number): Node {
+    const line = document.createElementNS(svgns, 'line') as SVGLineElement;
+    const circle = document.createElementNS(svgns, 'circle') as SVGCircleElement;
+
+    line.setAttribute('stroke', 'rgba(255,255,255,0.8)');
+    line.setAttribute('stroke-width', '2');
+    line.setAttribute('stroke-linecap', 'round');
+
+    svg.appendChild(line);
+    svg.appendChild(circle);
+
+    circle.setAttribute('r', '20');
+    circle.setAttribute('cx', String(leader.x));
+    circle.setAttribute('cy', String(leader.y));
+    circle.setAttribute('fill', `hsl(${hueStart},100%,50%)`);
+
+    const pos: Pointer = { x: leader.x, y: leader.y };
+    const node: Node = { circle, line, pos, vx: 0, vy: 0, hue: { h: hueStart } };
+
+    // animación de color (hue)
+    gsap.to(node.hue, {
+      h: node.hue.h + 360,
+      duration: 15,
+      repeat: -1,
+      ease: 'none',
+      onUpdate: () => {
+        const h = ((node.hue.h % 360) + 360) % 360;
+        node.circle.setAttribute('fill', `hsl(${h},100%,50%)`);
+      }
+    });
+
+    // set initial line endpoints
+    line.setAttribute('x1', String(pos.x));
+    line.setAttribute('y1', String(pos.y));
+    line.setAttribute('x2', String(leader.x));
+    line.setAttribute('y2', String(leader.y));
+
+    return node;
+  }
+
+  // loop de física (ejecutado por gsap.ticker)
+  gsap.ticker.add(() => {
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      const lead = i === 0 ? pointer : nodes[i - 1].pos;
+
+      node.vx += (lead.x - node.pos.x) * spring;
+      node.vx *= friction;
+      node.pos.x += node.vx;
+
+      node.vy += (lead.y - node.pos.y) * spring;
+      node.vy += gravity;
+      node.vy *= friction;
+      node.pos.y += node.vy;
+
+      node.circle.setAttribute('cx', String(node.pos.x));
+      node.circle.setAttribute('cy', String(node.pos.y));
+
+      node.line.setAttribute('x1', String(node.pos.x));
+      node.line.setAttribute('y1', String(node.pos.y));
+      node.line.setAttribute('x2', String(lead.x));
+      node.line.setAttribute('y2', String(lead.y));
+    }
+  });
+</script>
